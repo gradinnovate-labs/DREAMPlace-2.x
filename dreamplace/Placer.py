@@ -136,9 +136,15 @@ def place(params):
             "External detailed placement engine %s or aux file NOT found" %
             (params.detailed_place_engine))
 
-    # Output final HPWL from the last recorded metric
+    # Output final HPWL from the last recorded metric.
+    # When only global placement runs (legalize_flag=0, detailed_place_flag=0)
+    # the last entry of `metrics` is a (possibly nested) list of per-iteration
+    # metrics rather than a scalar metric object, so unwrap to the last leaf.
     if metrics:
         final_metric = metrics[-1]
+        while isinstance(final_metric, (list, tuple)) and final_metric:
+            final_metric = final_metric[-1]
+    if metrics and final_metric is not None and hasattr(final_metric, "iteration"):
         logging.info("="*60)
         logging.info("FINAL PLACEMENT RESULTS")
         logging.info("="*60)

@@ -78,7 +78,8 @@ class DREAMPlaceEvalService:
 
     def __init__(self, tmp_dir: Optional[str] = None,
                  dreamplace_path: Optional[str] = None,
-                 max_results: int = 200):
+                 max_results: int = 200,
+                 max_queue_size: int = 3):
         """
         Initialize the evaluation service.
 
@@ -89,6 +90,9 @@ class DREAMPlaceEvalService:
                              (default: install/ next to this script)
             max_results: Maximum number of completed/failed task records to
                          keep in memory (older ones are pruned FIFO).
+            max_queue_size: Maximum number of PENDING tasks allowed in the
+                            FIFO queue. Submissions beyond this are rejected
+                            (default: 3). Does not count the RUNNING task.
         """
         self.tmp_dir = tmp_dir or os.path.join(os.path.dirname(__file__), 'tmp')
         os.makedirs(self.tmp_dir, exist_ok=True)
@@ -104,6 +108,7 @@ class DREAMPlaceEvalService:
         self._stop_event = threading.Event()
         self._worker: Optional[threading.Thread] = None
         self._max_results = max_results
+        self._max_queue_size = max_queue_size
 
     # ------------------------------------------------------------------
     # Worker lifecycle
@@ -237,6 +242,18 @@ class DREAMPlaceEvalService:
                     "error_message": f"task_id '{task_id}' already active",
                     "task_id": task_id,
                     "state": existing.state,
+                }
+            if len(self._queue_order) >= self._max_queue_size:
+                return {
+                    "success": False,
+                    "error_message": (
+                        f"FIFO queue full ({len(self._queue_order)}/"
+                        f"{self._max_queue_size}); retry later"
+                    ),
+                    "task_id": task_id,
+                    "state": "REJECTED",
+                    "queue_depth": len(self._queue_order),
+                    "max_queue_size": self._max_queue_size,
                 }
             record = TaskRecord(
                 task_id=task_id,
@@ -390,6 +407,8 @@ class DREAMPlaceEvalService:
                 "failed": counts[FAILED],
                 "cancelled": counts[CANCELLED],
                 "total_tracked": len(self._tasks),
+                "max_queue_size": self._max_queue_size,
+                "queue_full": counts[PENDING] >= self._max_queue_size,
                 "worker_alive": bool(self._worker and self._worker.is_alive()),
             }
 
@@ -500,6 +519,8 @@ def main():
                         help="Path to DREAMPlace install/build dir with built dreamplace/configure.py")
     parser.add_argument("--max-results", type=int, default=200,
                         help="Max number of completed/failed task records to keep in memory")
+    parser.add_argument("--max-queue-size", type=int, default=3,
+                        help="Max number of PENDING tasks in the FIFO queue (default: 3)")
     parser.add_argument("--no-worker", action="store_true",
                         help="Do not start the background queue worker")
     args = parser.parse_args()
@@ -508,6 +529,7 @@ def main():
         tmp_dir=args.tmp_dir,
         dreamplace_path=args.dreamplace_path,
         max_results=args.max_results,
+        max_queue_size=args.max_queue_size,
     )
 
     server = SimpleXMLRPCServer((args.host, args.port), allow_none=True)
@@ -520,6 +542,7 @@ def main():
     print(f"Starting DREAMPlace XML-RPC Server on {args.host}:{args.port}")
     print(f"Task files will be stored in: {service.tmp_dir}")
     print(f"Queue worker: {'OFF' if args.no_worker else 'ON (single worker, FIFO)'}")
+    print(f"Max FIFO queue size: {args.max_queue_size} pending tasks")
     print("Press Ctrl+C to stop")
 
     try:

@@ -82,13 +82,13 @@ class DREAMPlaceLogParser:
         # Full iteration pattern (global placement)
         self.full_iteration_pattern = re.compile(
             r'iteration\s+(\d+),\s*\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\),\s*Obj\s+([\d.+-E]+),\s*'
-            r'DensityWeight\s+([\d.+-E]+),\s*wHPWL\s+([\d.+-E]+),\s*'
+            r'DensityWeight\s+([\d.+-E]+),\s+(?:w)?HPWL\s+([\d.+-E]+),\s*'
             r'Overflow\s+([\d.+-E]+),\s*MaxDensity\s+([\d.+-E]+),\s*gamma\s+([\d.+-E]+),\s*time\s+([\d.+-E]+)ms'
         )
 
         # Simple iteration pattern (legalization/detailed placement)
         self.simple_iteration_pattern = re.compile(
-            r'iteration\s+(\d+),\s*wHPWL\s+([\d.+-E]+),\s*time\s+([\d.+-E]+)ms'
+            r'iteration\s+(\d+),\s+(?:w)?HPWL\s+([\d.+-E]+),\s*time\s+([\d.+-E]+)ms'
         )
 
         # Stage timing patterns
@@ -105,7 +105,7 @@ class DREAMPlaceLogParser:
 
         # Final results pattern
         self.final_results_pattern = re.compile(
-            r'Final iteration: (\d+)\s+.*?Final HPWL: ([\d.+-E]+)'
+            r'Final iteration: (\d+)\s+.*?Final HPWL: ([\d.+-E]+)', re.DOTALL
         )
 
         # Stage start patterns

@@ -24,16 +24,21 @@ import evaluator
 class DREAMPlaceEvalService:
     """XML-RPC service for DREAMPlace evaluation"""
 
-    def __init__(self, tmp_dir: Optional[str] = None):
+    def __init__(self, tmp_dir: Optional[str] = None, dreamplace_path: Optional[str] = None):
         """
         Initialize the evaluation service
 
         Args:
             tmp_dir: Directory for task files (default: system temp)
+            dreamplace_path: Path to DREAMPlace install/build dir containing
+                             dreamplace/Placer.py with built configure.py
+                             (default: install/ next to this script)
         """
         self.tmp_dir = tmp_dir or os.path.join(os.path.dirname(__file__), 'tmp')
         os.makedirs(self.tmp_dir, exist_ok=True)
-        self.evaluator = evaluator.DREAMPlaceEvaluator()
+        if dreamplace_path is None:
+            dreamplace_path = os.path.join(os.path.dirname(__file__), 'install')
+        self.evaluator = evaluator.DREAMPlaceEvaluator(dreamplace_path=dreamplace_path)
 
     def evaluate(self, task_id: str, config_file: str, params: Dict[str, Any],
                  detailed: bool = True, timeout: int = 3600,
@@ -148,10 +153,13 @@ def main():
     parser.add_argument("--host", default="0.0.0.0", help="Server host (0.0.0.0 for all interfaces)")
     parser.add_argument("--port", type=int, default=8000, help="Server port")
     parser.add_argument("--tmp-dir", help="Directory for task files")
+    parser.add_argument("--dreamplace-path",
+                        default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'install'),
+                        help="Path to DREAMPlace install/build dir with built dreamplace/configure.py")
     args = parser.parse_args()
 
     # Create service
-    service = DREAMPlaceEvalService(tmp_dir=args.tmp_dir)
+    service = DREAMPlaceEvalService(tmp_dir=args.tmp_dir, dreamplace_path=args.dreamplace_path)
 
     # Create server
     server = SimpleXMLRPCServer((args.host, args.port), allow_none=True)
